@@ -1,19 +1,88 @@
-# IE Copilot — Evidence-Grounded Multi-Agent Vibe Coding
+# IE Copilot — General Agent Runtime
 
-IE Copilot is a LangGraph-based multi-agent deliberation runtime that can be used as a practical coding copilot: independent engineering agents propose solutions, challenge conflicting claims, retrieve evidence from user-selected source files, revise their positions, and produce an implementation-ready answer or unified diff.
+IE Copilot is a LangGraph-based **general-purpose Agent Runtime** for evidence-grounded, tool-using, verifiable task execution.
 
-It deliberately avoids the fragile pattern of "several agents free-chat until a majority agrees". Claims, challenges, evidence, revisions, position snapshots, and consensus are structured first-class objects.
+It is **not** a coding-only agent and it is **not** a debate-only system.
 
-## Vibe coding in 60 seconds
+The target architecture separates three independent concerns:
 
-Requirements: Python 3.10+ and `uv`.
+```text
+Planning strategy
+  none | local | explicit_plan | hierarchical
 
-```bash
-uv sync --extra dev
-cp .env.example .env
+Execution policy
+  direct | react | workflow | tool_loop
+
+Coordination topology
+  single | multi_agent | supervisor_worker | deliberation
 ```
 
-Configure any OpenAI-compatible endpoint:
+This means a task may use an explicit plan with one agent, a ReAct-like tool loop with no multi-agent coordination, or parallel specialists with selective deliberation only when material disagreement appears.
+
+## Current status
+
+The repository already contains two important validated foundations:
+
+1. **Evidence-Grounded Multi-Agent Deliberation** — a tested coordination strategy with structured Claim / Challenge / Evidence / Revision / Consensus semantics.
+2. **Coding vertical slice** — a practical `vibe` workflow using workspace evidence and safe unified-diff application.
+
+These are now being moved behind a generic runtime/profile architecture rather than defining the product boundary.
+
+Current roadmap: [`docs/EXECUTION_PLAN.md`](docs/EXECUTION_PLAN.md)  
+Live execution state: [`docs/TASKS.md`](docs/TASKS.md)  
+General runtime design: [`docs/design/general-agent-runtime-v1.0.md`](docs/design/general-agent-runtime-v1.0.md)
+
+## General runtime target
+
+```text
+User Goal
+   ↓
+Task Intake / Normalization
+   ↓
+TaskProfile
+   ↓
+Runtime Router
+   ├─ direct
+   ├─ plan-execute
+   ├─ react/tool-loop
+   ├─ deterministic workflow
+   └─ multi-agent coordination
+          └─ optional deliberation
+   ↓
+Capability / Tool Layer
+   ↓
+Evidence + Artifacts + State
+   ↓
+Verifier
+   ├─ pass → FinalResult
+   ├─ retryable → repair / replan / gather evidence
+   └─ terminal/budget → best-effort FinalResult
+```
+
+The core runtime must not contain domain checks such as `if coding` or `if research`. Domain behavior is configured through profiles, skills, capabilities and strategy selection.
+
+## Existing deliberation capability
+
+The current deliberation implementation deliberately avoids "agents free-chat until majority vote".
+
+It already supports:
+
+- deterministic Claim occurrence identity;
+- Claim and Position clustering;
+- explicit `debate_queue`;
+- targeted Challenge routing;
+- Evidence → Claim relations;
+- Revision provenance;
+- `MAINTAIN / WEAKEN / REVISE / ABANDON`;
+- composite consensus policy;
+- position snapshots and deterministic replay;
+- Agent/Evidence failure isolation and budgets.
+
+This implementation will become `CoordinationStrategy.Deliberation` in the general runtime.
+
+## Existing OpenAI-compatible path
+
+Model access uses OpenAI-compatible structured outputs and central runtime settings.
 
 ```bash
 export OPENAI_API_KEY=...
@@ -21,223 +90,112 @@ export OPENAI_MODEL=your-model
 export OPENAI_BASE_URL=https://your-endpoint/v1   # optional
 ```
 
-Ask IE Copilot to change selected code:
+CI includes a local HTTP OpenAI-compatible contract test that exercises actual `ChatOpenAI` requests through conflict → revision → consensus without requiring an external API key.
+
+## Existing coding profile / vertical slice
+
+The coding path remains available while the generic runtime is built.
 
 ```bash
+uv sync --extra dev
+
 uv run ie-copilot vibe \
   "Add bounded retry with exponential backoff and regression tests" \
   --file src \
   --file tests/unit
 ```
 
-Save the final diff without touching the worktree:
+Save a patch without changing the worktree:
 
 ```bash
 uv run ie-copilot vibe \
-  "Fix the timeout bug and add regression coverage" \
+  "Fix the timeout bug" \
   --file src \
-  --file tests/unit \
   --patch-out /tmp/ie-copilot.patch
 ```
 
-Explicitly apply a generated patch:
+Explicitly apply a validated patch:
 
 ```bash
 uv run ie-copilot vibe \
-  "Fix the timeout bug and add regression coverage" \
+  "Fix the timeout bug" \
   --file src \
-  --file tests/unit \
   --apply
 ```
 
-`--apply` is opt-in. IE Copilot rejects unsafe patch paths, runs `git apply --check -`, and only applies the patch if validation succeeds. It does not commit or push.
+`--apply` rejects unsafe paths, runs `git apply --check`, and only then applies the patch. It never commits or pushes automatically.
 
-Full usage and safety model: [`docs/VIBE_CODING.md`](docs/VIBE_CODING.md).
+Full coding-profile guide: [`docs/VIBE_CODING.md`](docs/VIBE_CODING.md).
 
-## Three engineering roles
-
-The default vibe panel contains three independent agents:
-
-1. **Implementer** — minimizes the change surface and produces an actionable implementation.
-2. **Adversarial reviewer** — attacks correctness, security, concurrency, API, and regression assumptions.
-3. **Test/reliability engineer** — constrains the proposal with deterministic tests, failure cases, observability, and rollback behavior.
-
-They solve independently before seeing one another's proposals. Initial disagreement forces at least one debate round.
-
-## Workspace evidence
-
-`--file` accepts files or directories. Only the user-selected workspace is available as repository evidence. Common build/vendor directories such as `.git`, `.venv`, `node_modules`, `dist`, `build`, and `target` are ignored when a directory is selected.
-
-During debate an agent can request evidence for a disputed claim. `WorkspaceEvidenceProvider` performs deterministic matching and returns line-numbered snippets with `workspace://...` provenance. Model-generated prose is never silently treated as external evidence.
-
-All selected paths are constrained by `--root` (default: current directory), and paths outside the root are rejected.
-
-## General deliberation mode
-
-The original question-answer mode remains available:
-
-```bash
-uv run ie-copilot "Which database should this workload use, and why?"
-```
-
-Equivalent explicit syntax:
+## Existing general deliberation CLI
 
 ```bash
 uv run ie-copilot ask "Which database should this workload use, and why?"
 ```
 
-## Runtime protocol
-
-```text
-START
-  |
-  v
-solve concurrently
-  |
-  +--> deterministic Claim occurrence IDs
-  +--> ClaimCluster / PositionCluster
-  +--> explicit debate_queue
-  +--> PositionSnapshot(round=0)
-  |
-  v
-assess -------------------------------> finalize -> END
-  |                                         ^
-  | continue                                |
-  v                                         |
-begin_round                                 |
-  |                                         |
-  v                                         |
-critique only queued conflict claims        |
-  |                                         |
-  v                                         |
-gather evidence concurrently                |
-  |                                         |
-  v                                         |
-revise: maintain/weaken/revise/abandon      |
-  |                                         |
-  +--> provenance + snapshot + clusters ----+
-  |
-  +---------------------> assess
-```
-
-### Core invariants
-
-- `Claim.id` identifies one claim occurrence, not semantic equivalence.
-- Cross-agent equivalent claims are represented by `ClaimCluster`.
-- Positions are clustered independently by `PositionCluster`.
-- Challenges must target an existing claim selected by the conflict surface.
-- Evidence is bound to a target claim and `supports / attacks / neutral` relation.
-- Revisions record before/after position, claim IDs, trigger challenges, evidence refs, and action.
-- Consensus is computed from structured positions/evidence/objections, not answer wording.
-- Deterministic fake-agent runs can be replayed with stable semantic signatures.
-
-## Consensus policy
-
-Default policy:
-
-```text
-agreement >= 0.67
-evidence sufficiency >= 0.75
-unresolved critical objections == 0
-max rounds = 3
-max tool/evidence calls = 24
-```
-
-Unanimous independent answers can finish at round 0. Any initial position conflict must debate before consensus is accepted.
-
-## Structured-output reliability
-
-The OpenAI-compatible agent uses Pydantic structured outputs. Parser/schema failures have a bounded retry budget configured by:
-
-```text
-IE_STRUCTURED_OUTPUT_RETRIES=1
-```
-
-Runtime/network failures are not retried indefinitely. Agent calls are isolated, time-bounded, and recorded as structured failures when the remaining quorum can continue.
-
-## JSON/replay view
-
-Use `--json` to inspect the full deliberation result:
+Legacy positional form remains:
 
 ```bash
-uv run ie-copilot vibe "Fix the race" --file src --json
+uv run ie-copilot "Which database should this workload use, and why?"
 ```
 
-The result includes proposals, claim clusters, position clusters, debate queue, challenges, evidence, revisions, snapshots, failures, and consensus metadata.
+These commands are transitional entry points. The next milestone is a generic `TaskRequest → TaskProfile → Runtime Router` lifecycle.
 
-## Phoenix / OpenTelemetry
+## Observability
 
-Phoenix tracing is optional:
+The runtime uses OpenTelemetry/OpenInference conventions. Phoenix is optional.
 
-```bash
-docker compose up -d phoenix
-export PHOENIX_ENABLED=true
-export PHOENIX_PROJECT_NAME=ie-copilot
-export PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006/v1/traces
+Generic runtime semantic attributes will use:
+
+```text
+task.*
+plan.*
+action.*
+agent.*
+tool.*
+evidence.*
+artifact.*
+verification.*
 ```
 
-The runtime keeps standard LangGraph/LangChain/OpenInference spans and adds `debate.*` semantic attributes for agent, round, challenge, evidence/revision, confidence, and consensus decisions. Hidden chain-of-thought is not required for observability.
+Deliberation-specific spans continue to use `debate.*`.
+
+Hidden chain-of-thought is not required or persisted; observability records structured state, actions, evidence, decisions and provenance.
 
 See [`docs/observability.md`](docs/observability.md).
 
 ## Tests
-
-Default tests are deterministic unit tests and require no model/API/service:
 
 ```bash
 uv run pytest
 uv run ruff check .
 ```
 
-Physical and marker isolation:
+Test taxonomy:
 
 ```text
-tests/unit/         default PR suite
-tests/integration/ explicit integration tests
+tests/unit/         deterministic default suite
+tests/integration/ explicit integration contracts
 tests/e2e/         explicit live-system tests
 ```
 
-CI runs lockfile verification, frozen dependency installation, Ruff, and unit tests on Python 3.10 and 3.13.
-
-## Runtime settings
-
-```text
-OPENAI_API_KEY
-OPENAI_MODEL
-OPENAI_BASE_URL
-IE_TEMPERATURE
-IE_AGENT_TIMEOUT_SECONDS
-IE_STRUCTURED_OUTPUT_RETRIES
-PHOENIX_ENABLED
-PHOENIX_PROJECT_NAME
-PHOENIX_COLLECTOR_ENDPOINT
-```
-
-See [`.env.example`](.env.example).
-
-## Project structure
-
-```text
-src/ie_copilot/
-  agents.py          versioned structured-output LLM agents
-  config.py          runtime environment settings
-  factory.py         ask/vibe agent factory
-  graph.py           LangGraph protocol and consensus policy
-  models.py          domain/protocol schemas
-  normalization.py   deterministic claim/position clustering
-  evidence.py        generic evidence adapters
-  workspace.py       workspace context, evidence, patch safety/apply
-  replay.py          deterministic semantic replay signature
-  observability.py   Phoenix/OpenTelemetry configuration
-  prompts.py         versioned ask/vibe prompts and epistemic roles
-  protocols.py       agent/evidence interfaces
-  cli.py             ask/vibe command line interface
-```
+CI currently verifies Python 3.10 and 3.13 plus the OpenAI-compatible HTTP contract path.
 
 ## Engineering docs
 
+Read in this order before changing architecture:
+
 1. [`AGENTS.md`](AGENTS.md) — mandatory Superpowers/TDD workflow.
-2. [`docs/TASKS.md`](docs/TASKS.md) — live execution state.
-3. [`docs/EXECUTION_PLAN.md`](docs/EXECUTION_PLAN.md) — phased gates/roadmap.
-4. [`docs/design/multi-agent-deliberation-system-design-v1.0.md`](docs/design/multi-agent-deliberation-system-design-v1.0.md) — architecture rationale.
-5. [`docs/VIBE_CODING.md`](docs/VIBE_CODING.md) — end-user coding workflow.
+2. [`docs/TASKS.md`](docs/TASKS.md) — live task state and current active task.
+3. [`docs/EXECUTION_PLAN.md`](docs/EXECUTION_PLAN.md) — General Agent roadmap and gates.
+4. [`docs/design/general-agent-runtime-v1.0.md`](docs/design/general-agent-runtime-v1.0.md) — generic runtime architecture.
+5. [`docs/design/multi-agent-deliberation-system-design-v1.0.md`](docs/design/multi-agent-deliberation-system-design-v1.0.md) — deliberation strategy design.
+6. [`docs/VIBE_CODING.md`](docs/VIBE_CODING.md) — existing coding vertical slice.
+
+## Immediate next milestone
+
+**Phase G0 — Generic runtime contracts.**
+
+The first task is `G0-01`: define `TaskRequest` and `TaskProfile` without any coding/debate-specific fields. From there the runtime will add independent planning/execution/coordination policies, generic state, planner/executor/verifier protocols, a capability registry, and a deterministic router.
+
+The General Agent MVP gate is passed only when the **same core engine** can execute multiple task classes through different profiles/capabilities without domain-specific runtime branches.
