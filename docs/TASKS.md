@@ -2,7 +2,7 @@
 
 **Purpose:** single operational source of truth for task execution state.  
 **Workflow:** Superpowers. See `AGENTS.md`.  
-**Last updated:** 2026-09-04  
+**Last updated:** 2026-09-07 09:52 +08:00
 
 ## Status legend
 
@@ -16,112 +16,142 @@
 
 ## Current focus
 
-**Current product milestone:** Vibe Coding MVP — `DONE`  
-**Current research roadmap:** Phase 4+ remains optional follow-on work; do not confuse it with end-user MVP readiness.  
-**Parallel execution:** disabled unless an implementation plan explicitly marks tasks independent.
+**Product direction:** General-purpose Agent Runtime  
+**Active phase:** Phase G0 — 通用运行时契约  
+**Active task:** `G0-01` — TaskRequest / TaskProfile contract  
+**Important correction:** Vibe Coding is a completed coding vertical slice/profile, not the core product boundary. Existing deliberation is a coordination strategy, not the whole runtime architecture.
 
-## Phase 0 — 架构基线与 MVP 骨架
+## Completed foundations
+
+### Phase 0 — 架构基线与 MVP 骨架
 
 | ID | Task | Status | Evidence / Notes |
 |---|---|---|---|
 | P0-01 | 仓库 / feature branch 初始化 | DONE | `kuntali/ie-copilot`, `feat/multi-agent-deliberation-mvp`, PR #1 |
-| P0-02 | LangGraph MVP 主流程 | DONE | solve → assess → debate/evidence/revise → finalize |
+| P0-02 | LangGraph 多 Agent 审议 MVP | DONE | solve → assess → debate/evidence/revise → finalize |
 | P0-03 | Claim / Challenge / Evidence / Revision / Consensus 模型 | DONE | Pydantic structured domain model |
 | P0-04 | 复合 Consensus Policy | DONE | agreement + evidence + critical objections + budget |
 | P0-05 | EvidenceProvider 抽象 | DONE | protocol + Null/Callable adapters |
 | P0-06 | OpenAI-compatible Agent 骨架 | DONE | structured-output `ChatOpenAI` adapter |
-| P0-07 | Phoenix / OpenTelemetry / OpenInference 骨架 | DONE | `docs/observability.md` + runtime instrumentation |
-| P0-08 | 设计基线 / 执行计划 / Superpowers 规范 / Task Board | DONE | `docs/design`, `docs/EXECUTION_PLAN.md`, `AGENTS.md`, this file |
+| P0-07 | Phoenix / OpenTelemetry / OpenInference 骨架 | DONE | runtime instrumentation + observability docs |
+| P0-08 | 设计基线 / Superpowers / Task Board | DONE | docs + `AGENTS.md` |
 
-## Phase 1 — 可信工程基线
-
-| ID | Task | Status | Evidence / Notes |
-|---|---|---|---|
-| P1-01..03 | CI 根因调查、触发验证、`uv.lock` / frozen install | DONE | CI runner path verified; `uv lock --check` + `uv sync --frozen` |
-| P1-04 | Ruff 全绿 | DONE | Python 3.10/3.13 CI |
-| P1-05 | deterministic unit pytest、无外部 API | DONE | unit suite uses test doubles only |
-| P1-06 | max_rounds / max_tool_calls 终止测试 | DONE | exact-boundary coverage |
-| P1-07 | Agent failure / timeout 降级 | DONE | structured `AgentFailure`, quorum degradation |
-| P1-08 | EvidenceProvider failure 隔离 | DONE | structured `EvidenceFailure`, attempted-call accounting |
-| P1-09 | structured-output parse failure | DONE | runtime/timeout/structured_output classification |
-| P1-10 | 空/重复 Claim | DONE | deterministic schema validation |
-| P1-11 | 并发 Agent 结果隔离 | DONE | out-of-order safe; proposal identity spoofing rejected |
-| P1-12 | unit / integration / e2e 分层 | DONE | physical directories + strict markers; default only unit |
-| P1-GATE | CI + Ruff + unit + Python 3.10 | DONE | final Phase 1 fresh CI #215 (`33860081179`) success on 3.10/3.13 |
-
-## Phase 2 — 审议协议正确性
-
-Phase 2 was implemented as one TDD protocol-correctness batch. Design/plan:
-
-- `docs/plans/2026-09-04-phase2-protocol-correctness-design.md`
-- `docs/plans/2026-09-04-phase2-protocol-correctness-plan.md`
+### Phase 1 — 可信工程基线
 
 | ID | Task | Status | Evidence / Notes |
 |---|---|---|---|
-| P2-01 | Claim occurrence identity 与跨 Agent normalization | DONE | orchestrator-owned deterministic `clm:{agent}:r{round}:{index}` + `ClaimCluster` |
-| P2-02 | Position / hypothesis clustering | DONE | deterministic `PositionCluster` independent from Claim clusters |
-| P2-03 | 显式 `debate_queue` | DONE | `DebateItem`; queue represents next round's pending conflicts |
-| P2-04 | 只允许 conflict Claim 进入 Challenge | DONE | critique filters to existing + queued target claim IDs |
-| P2-05 | Evidence → Claim relation | DONE | `target_claim_id` + `supports/attacks/neutral` |
-| P2-06 | Revision provenance | DONE | before/after position + claim IDs + triggers + evidence refs |
-| P2-07 | MAINTAIN / WEAKEN / REVISE / ABANDON | DONE | explicit `RevisionAction`; runtime inference preserves old agents |
-| P2-08 | Consensus 与 final text 解耦 | DONE | consensus uses structured positions/evidence/objections |
-| P2-09 | 每轮 Position Snapshot | DONE | round 0 + each revision round |
-| P2-10 | Deterministic replay | DONE | stable occurrence/protocol IDs + `replay_signature` tests |
-| P2-GATE | deterministic protocol correctness + replayable rounds | DONE | Phase 2 GREEN CI #239 (`33887022335`) passed Ruff + unit on Python 3.10/3.13; later contract CI also remains green |
+| P1-01..03 | CI / uv.lock / frozen install | DONE | repeatable dependency path |
+| P1-04 | Ruff | DONE | Python 3.10/3.13 CI |
+| P1-05 | deterministic unit tests | DONE | no external API required |
+| P1-06 | round/tool-call budgets | DONE | boundary coverage |
+| P1-07 | Agent failure / timeout degradation | DONE | structured `AgentFailure` |
+| P1-08 | EvidenceProvider failure isolation | DONE | structured `EvidenceFailure` |
+| P1-09 | structured-output failure classification | DONE | runtime/timeout/structured_output |
+| P1-10 | empty/duplicate Claim validation | DONE | deterministic schema guards |
+| P1-11 | concurrent identity isolation | DONE | spoofing rejected |
+| P1-12 | unit/integration/e2e taxonomy | DONE | physical dirs + strict markers |
+| P1-GATE | engineering baseline | DONE | CI #215 success on Python 3.10/3.13 |
 
-## Phase 3 — 真实 OpenAI-Compatible 模型接入
+### Phase 2 — 审议协议正确性
 
 | ID | Task | Status | Evidence / Notes |
 |---|---|---|---|
-| P3-01 | RuntimeSettings / AgentFactory | DONE | `config.py` + `factory.py`; model/base URL/temp/timeout/retry centralized |
-| P3-02 | 版本化 Prompt | DONE | `prompts.py`, `PROMPT_VERSION`, ask/vibe role sets |
-| P3-03 | 所有 Agent 领域输出 structured output | DONE | proposal/challenge/revision schemas |
-| P3-04 | bounded structured-output retry | DONE | retries only Pydantic/parser failures; strict configured budget |
-| P3-05 | 模型调用 metadata 可观测 | DONE | model, temperature, prompt version, schema, retry attempt on `debate.llm.structured_output` spans |
-| P3-06 | OpenAI-compatible HTTP contract integration | DONE | local HTTP contract server drives actual `ChatOpenAI` through conflict → revision → consensus |
-| P3-GATE | OpenAI-compatible structured-output chain verified | DONE | CI #287 (`33888534171`) `openai-contract` success; Python 3.10/3.13 unit also success, no external key required |
+| P2-01 | Claim occurrence identity / normalization | DONE | deterministic occurrence IDs + `ClaimCluster` |
+| P2-02 | Position clustering | DONE | `PositionCluster` |
+| P2-03 | explicit debate queue | DONE | `DebateItem` |
+| P2-04 | targeted challenge routing | DONE | conflict targets only |
+| P2-05 | Evidence → Claim relation | DONE | supports/attacks/neutral |
+| P2-06 | Revision provenance | DONE | before/after/triggers/evidence refs |
+| P2-07 | MAINTAIN / WEAKEN / REVISE / ABANDON | DONE | `RevisionAction` |
+| P2-08 | Consensus structured-state based | DONE | independent from final wording |
+| P2-09 | Position snapshots | DONE | round snapshots |
+| P2-10 | deterministic replay | DONE | stable replay signature |
+| P2-GATE | protocol correctness | DONE | CI #239 success on Python 3.10/3.13 |
 
-## Vibe Coding MVP — End-user vertical slice
+### Phase 3 — OpenAI-compatible model path
 
-Design/plan:
+| ID | Task | Status | Evidence / Notes |
+|---|---|---|---|
+| P3-01 | RuntimeSettings / AgentFactory | DONE | central provider config |
+| P3-02 | versioned prompts | DONE | prompt version metadata |
+| P3-03 | structured outputs | DONE | proposal/challenge/revision schemas |
+| P3-04 | bounded parser retry | DONE | parser/schema only |
+| P3-05 | model/prompt metadata observability | DONE | structured span metadata |
+| P3-06 | HTTP OpenAI-compatible contract integration | DONE | actual `ChatOpenAI` against local contract server |
+| P3-GATE | model path verified | DONE | CI #287 openai-contract success |
 
-- `docs/plans/2026-09-04-vibe-coding-vertical-slice-design.md`
-- `docs/plans/2026-09-04-vibe-coding-vertical-slice-plan.md`
-- user guide: `docs/VIBE_CODING.md`
+### Coding vertical slice — retained as a Domain Profile candidate
 
 | ID | Capability | Status | Evidence / Notes |
 |---|---|---|---|
-| VIBE-01 | `ie-copilot ask` + legacy positional command | DONE | parser unit coverage |
-| VIBE-02 | `ie-copilot vibe` with implementer/reviewer/tester roles | DONE | `VIBE_OBJECTIVES` + versioned prompts |
-| VIBE-03 | 用户显式文件/目录作为代码上下文 | DONE | root-constrained selection; ignored build/vendor dirs; file/size caps |
-| VIBE-04 | WorkspaceEvidenceProvider | DONE | deterministic keyword retrieval, line-numbered `workspace://` evidence |
-| VIBE-05 | 输出 implementation-ready answer / unified diff | DONE | vibe prompt contract + diff extraction |
-| VIBE-06 | `--patch-out` | DONE | saves final unified diff without modifying worktree |
-| VIBE-07 | explicit safe `--apply` | DONE | reject unsafe paths → `git apply --check` → `git apply`; never commit/push |
-| VIBE-08 | `--json` deliberation trace | DONE | proposals/clusters/queue/challenges/evidence/revisions/snapshots/failures/consensus |
-| VIBE-09 | bounded runtime budgets and parser retries | DONE | CLI + env settings |
-| VIBE-10 | deterministic unit + OpenAI contract CI | DONE | unit GREEN #277 (`33888237088`); OpenAI contract GREEN #287 (`33888534171`) |
-| VIBE-GATE | End-user can execute evidence-grounded vibe coding from CLI | DONE | `README.md` + `docs/VIBE_CODING.md`; no repository write unless explicit `--apply` |
+| VIBE-01..10 | coding CLI/workspace evidence/diff/safe apply/json trace | DONE | existing implementation retained |
+| VIBE-GATE | coding vertical slice usable | DONE | README + `docs/VIBE_CODING.md`; safe explicit apply |
 
-## Research / enterprise follow-on roadmap
+This work is **not being deleted**. It will later be wrapped behind `profiles/coding` and generic capabilities once the core contracts are ready.
 
-These are **not required for the Vibe Coding MVP** and are intentionally not marked complete without real evidence.
+---
 
-| Phase | Status | Remaining scope / entry condition |
+# Phase G0 — General Agent Runtime Contracts
+
+Design baseline: `docs/design/general-agent-runtime-v1.0.md`  
+Roadmap: `docs/EXECUTION_PLAN.md`
+
+| ID | Task | Status | Evidence / Notes |
+|---|---|---|---|
+| G0-01 | Define `TaskRequest` / `TaskProfile` contract | IN_PROGRESS | First generic abstraction; must contain no coding/debate-specific fields |
+| G0-02 | Separate Planning / Execution / Coordination policy axes | TODO | no flat Plan/ReAct/Multi-Agent enum |
+| G0-03 | Generic `AgentRuntimeState` contract | TODO | task/profile/plan/actions/observations/artifacts/verification/budget/status |
+| G0-04 | Planner protocol + `NoPlanner` baseline | TODO | deterministic tests |
+| G0-05 | Executor protocol + Action/Observation/StepResult | TODO | domain-neutral executor contract |
+| G0-06 | Verifier protocol + verification outcomes | TODO | pass/retryable_fail/terminal_fail |
+| G0-07 | CapabilityRegistry | TODO | tool/service/algorithm schema + side-effect/permission metadata |
+| G0-08 | CoordinationStrategy abstraction | TODO | single/parallel/deliberation adapter |
+| G0-09 | Deterministic Runtime Router | TODO | routes from TaskProfile, not task-name hardcoding |
+| G0-10 | Generic runtime lifecycle graph | TODO | intake→profile→route→plan?→execute→verify→finish/retry/replan |
+| G0-11 | Adapt existing deliberation behind generic coordination interface | TODO | no behavior regression |
+| G0-12 | Adapt existing coding path behind profile/capabilities | TODO | preserve current coding tests |
+| G0-GATE | Same core engine passes 4+ domains + verification repair scenario | TODO | direct, multi-step tool, coding, deliberation, repair/replan |
+
+## Phase G1 — Capability / Tool / Skill System
+
+| ID | Task | Status | Evidence / Notes |
+|---|---|---|---|
+| G1-01 | Capability schema / registry | TODO | entry after G0 gate |
+| G1-02 | generic tool executor | TODO | timeout/retry/idempotency |
+| G1-03 | side-effect + permission policy | TODO | read/write/destructive boundaries |
+| G1-04 | Skill manifest and capability binding | TODO | reusable skill packs |
+| G1-05 | MCP/internal service adapter | TODO | provider-neutral |
+| G1-GATE | three heterogeneous capabilities through one executor | TODO | policy must block unauthorized writes |
+
+## Later General-Agent Phases
+
+| Phase | Status | Scope |
 |---|---|---|
-| Phase 4 — General Evidence Retrieval 闭环 | TODO | add web/enterprise-RAG provider, artifact dedup, source trust/freshness, information-gain stopping; workspace provider is already production-usable for vibe mode |
-| Phase 5 — Phoenix 可观测性 E2E | TODO | runtime instrumentation exists; gate requires an actual Phoenix service and manual/replay trace verification |
-| Phase 6 — Benchmark / Baselines | TODO | build repeatable evaluation corpus and compare Single / Majority / static debate / retrieval / proposed protocol |
-| Phase 7 — 策略优化 | TODO | only after benchmark; dynamic agent count, expected information gain, adaptive debate |
-| Phase 8 — 企业生产化 | TODO | auth/DBAC, persistence, deployment policy, enterprise evidence providers, SLOs and governance |
+| G2 — Context / Memory / Artifact | TODO | context selection, compression, artifacts, checkpoint/resume |
+| G3 — Durable Execution / HITL | TODO | approval, pause/resume, cancellation, wall-clock budgets |
+| G4 — General Evidence / Verification | TODO | Search/RAG/DB/API/tool evidence + verifier registry |
+| G5 — Observability / Evaluation | TODO | generic semantic spans + cross-strategy benchmarks |
+| G6 — Domain Profiles | TODO | general/research/coding/operations/report/data-analysis |
+| G7 — Enterprise Integration | TODO | Nacos/MCP/RAGFlow/Elasticsearch/DBAC/k3s/governance |
+
+## Architectural invariants going forward
+
+1. Core runtime must not branch on `if task == coding` or `if task == research`.
+2. Planning strategy, execution policy and coordination topology are independent dimensions.
+3. Deliberation is optional and selectively triggered, never mandatory for every task.
+4. Tools/skills enter through `CapabilityRegistry`, not by importing domain tools into runtime nodes.
+5. Model prose is not external evidence.
+6. Verification is a first-class runtime stage, not an optional final prompt.
+7. Domain profiles configure the generic runtime; they do not fork the runtime.
+8. Existing tested functionality must migrate incrementally without behavior regression.
 
 ## Update protocol
 
 Every coding session/turn that changes repository state must update this file as part of the same logical work:
 
-1. mark selected work `IN_PROGRESS` before non-trivial implementation;
+1. mark selected work `IN_PROGRESS` before implementation;
 2. record RED/GREEN or root-cause evidence;
-3. mark `BLOCKED` if an external prerequisite prevents verification;
+3. mark `BLOCKED` immediately if verification cannot continue;
 4. mark `DONE` only after planned verification passes;
-5. do not claim external/live-system validation when only mocks or local contracts were exercised.
+5. never label a domain vertical slice as completion of the general runtime;
+6. do not advance past a phase gate without explicit evidence.
